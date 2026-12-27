@@ -1411,7 +1411,9 @@ void DkBackend::NextSegment(Ring& r) {
     r.dirty_from = r.used;
     r.gen++;
     // constants and vertices at addresses the GPU read a lap ago: none of it from its caches
-    dkCmdBufBarrier(cmd_, DkBarrier_None, DkInvalidateFlags_Shader);
+    // (25 to Life NX v1.0.1: include L2Cache + Primitives barrier so Tegra X1 GPU L2 never serves stale
+    //  vertices, indices, or bone-matrix UBOs from a previous lap of the GpuCached ring buffers)
+    dkCmdBufBarrier(cmd_, DkBarrier_Primitives, DkInvalidateFlags_Shader | DkInvalidateFlags_L2Cache);
 }
 
 // room for need bytes in the segment being written: a draw's uploads stay together

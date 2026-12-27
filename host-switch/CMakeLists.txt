@@ -233,9 +233,11 @@ target_link_libraries(${PORT_NAME} PRIVATE
     tomlplusplus::tomlplusplus glslang $<$<TARGET_EXISTS:SPIRV>:SPIRV> glslang-default-resource-limits
     -Wl,--start-group EGL glapi drm_nouveau nx stdc++ m pthread -Wl,--end-group)
 elseif(PORT_RENDERER STREQUAL "dk")
-# deko3d may draw on a thread of its own (render_thread in the settings, 1 by default; d3d8.cpp, render_thread.cpp):
-# its objects are not tied to a thread, and the worker takes the renderer over after Init (Backend::Adopt)
-set_property(SOURCE ${GAME}/d3d/d3d8.cpp APPEND PROPERTY COMPILE_DEFINITIONS XBE_RENDER_THREAD=1)
+# 25 to Life NX v1.0.1: run deko3d draws synchronously on the title thread (XBE_RENDER_THREAD=0).
+# 25 to Life (Octane engine) updates dynamic/skinned character vertex buffers in guest RAM without
+# D3DResource_BlockUntilNotBusy; asynchronous render_thread reads guest VBs on Core 2 while Core 1
+# overwrites them for the next frame, causing vertex spikes on skinned characters on real Switch hardware.
+set_property(SOURCE ${GAME}/d3d/d3d8.cpp APPEND PROPERTY COMPILE_DEFINITIONS XBE_RENDER_THREAD=0)
 target_link_libraries(host_check PRIVATE uamlib)
 target_link_libraries(${PORT_NAME} PRIVATE
     tomlplusplus::tomlplusplus glslang $<$<TARGET_EXISTS:SPIRV>:SPIRV> glslang-default-resource-limits uamlib

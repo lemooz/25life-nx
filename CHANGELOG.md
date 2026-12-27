@@ -1,5 +1,12 @@
 # Changelog — 25 to Life NX
 
+## v1.0.1 — 2026-12-27
+
+### Correção de Quebra de Vértices no Hardware Real (Switch OLED)
+- **`host-switch/CMakeLists.txt` (`XBE_RENDER_THREAD=0`) + `25ToLifeNX.ini`**: Upload de vertex buffers passado para execução síncrona na thread principal durante `Draw()`. A engine Octane (*25 to Life*) atualiza vertex buffers dinâmicos/skinned de personagens diretamente em memória guest sem `D3DResource_BlockUntilNotBusy`; com `render_thread = 1`, o Core 1 sobrescrevia os vértices do frame `N+1` enquanto o Core 2 ainda lia o frame `N`, causando espinhos/quebra de vértices na jaqueta e braços do Freeze durante movimentação no Switch OLED.
+- **`host-switch/dk_backend.cpp` (`NextSegment`)**: Adicionado `DkBarrier_Primitives` + `DkInvalidateFlags_L2Cache` ao envolver segmentos dos ring buffers `GpuCached` (`stream_` e `ubo_`), impedindo leitura de linhas obsoletas da cache L2 da GPU Tegra X1 para vértices, índices e matrizes de bones (UBOs) em voltas subsequentes do ring.
+- **Compatibilidade com Auto-Updater**: A correção de sincronismo está embutida no próprio `25ToLifeNX.nro` (`XBE_RENDER_THREAD=0`), garantindo eficácia imediata ao atualizar de `v1.0.0` para `v1.0.1` pelo auto-updater mesmo mantendo o `25ToLifeNX.ini` antigo no cartão SD.
+
 ## v1.0.0 — 2026-12-27
 
 ### Implementação Inicial e Port Funcional
