@@ -1,0 +1,16 @@
+# Proprietary game dumps, extracted assets, recompiled code, binaries, and keys
+xiso/
+build/
+switch/
+port/assets/
+port/generated/
+port/icon.jpg
+*.iso
+*.xbe
+*.nro
+*.nsp
+*.elf
+*.keys
+__pycache__/
+*.pyc
+.DS_Store

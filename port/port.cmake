@@ -1,0 +1,7 @@
+# 25 to Life (Original Xbox, NTSC-U, TitleID 0x45530018, XDK 5849)
+# Native Nintendo Switch port (ARM64 / Tegra X1 / deko3d / stock clocks)
+set(PORT_NAME 25ToLifeNX)
+set(PORT_TITLE "25 to Life")
+set(PORT_AUTHOR "25ToLifeNX")
+set(PORT_VERSION "1.0.0")
+set(PORT_GYRO_MODE 0)
