@@ -233,11 +233,12 @@ target_link_libraries(${PORT_NAME} PRIVATE
     tomlplusplus::tomlplusplus glslang $<$<TARGET_EXISTS:SPIRV>:SPIRV> glslang-default-resource-limits
     -Wl,--start-group EGL glapi drm_nouveau nx stdc++ m pthread -Wl,--end-group)
 elseif(PORT_RENDERER STREQUAL "dk")
-# 25 to Life NX v1.0.1: run deko3d draws synchronously on the title thread (XBE_RENDER_THREAD=0).
-# 25 to Life (Octane engine) updates dynamic/skinned character vertex buffers in guest RAM without
-# D3DResource_BlockUntilNotBusy; asynchronous render_thread reads guest VBs on Core 2 while Core 1
-# overwrites them for the next frame, causing vertex spikes on skinned characters on real Switch hardware.
+# 25 to Life NX v1.0.2:
+# - XBE_RENDER_THREAD=0: upload guest vertex buffers synchronously on Draw().
+# - XBE_RAW_VERTICES=0: convert vertex attributes on CPU to float4 with base_vertex=0 (matching dfjamny-nx),
+#   eliminating negative vertexOffset and non-float attribute/decode quirks on real Tegra X1 hardware.
 set_property(SOURCE ${GAME}/d3d/d3d8.cpp APPEND PROPERTY COMPILE_DEFINITIONS XBE_RENDER_THREAD=0)
+set_property(SOURCE ${SDK}/runtime/gpu/vertex.cpp APPEND PROPERTY COMPILE_DEFINITIONS XBE_RAW_VERTICES=0)
 target_link_libraries(host_check PRIVATE uamlib)
 target_link_libraries(${PORT_NAME} PRIVATE
     tomlplusplus::tomlplusplus glslang $<$<TARGET_EXISTS:SPIRV>:SPIRV> glslang-default-resource-limits uamlib

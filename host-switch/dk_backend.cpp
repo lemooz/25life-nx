@@ -73,7 +73,7 @@ constexpr uint32_t kMaxSamplers = 1024;       // sampler descriptors
 constexpr uint32_t kHeapChunk = 64u << 20;    // the image heap grows by this
 constexpr uint32_t kSwapImages = 3;
 constexpr uint32_t kVsConstants = 192 * 16;   // b0: the vertex shader's c registers
-constexpr uint32_t kDkshCacheVersion = 4;     // cache/<hash>_dk<version>.bin: bumped when the GLSL or uam changes
+constexpr uint32_t kDkshCacheVersion = 5;     // cache/<hash>_dk<version>.bin: bumped for v1.0.2 float4 vertex inputs
 
 // the present's and the copies' full screen pass, as vulkan.cpp has it
 const char* kBlitHlsl = R"(
@@ -1372,11 +1372,10 @@ void DkBackend::BeginFrame() {
 
 // ---- memory
 
-// the rings are written at the CPU cache's speed (uncached memory took 3.8% of the title's thread in Put at level 27,
-// console run dk4) and their new bytes flushed to memory before each submission (the ultimate base's plume layer does
-// the same for its uploads)
+// 25 to Life NX v1.0.2: use CpuUncached | GpuCached for dynamic vertex/index/UBO rings (matching dfjamny-nx),
+// eliminating ARM64 CPU D-cache flush coherency hazards on real Tegra X1 hardware.
 bool DkBackend::InitRing(Ring& r, uint32_t size) {
-    r.mem = NewBlock(size, DkMemBlockFlags_CpuCached | DkMemBlockFlags_GpuCached);
+    r.mem = NewBlock(size, DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached);
     if (!r.mem) return false;
     r.cpu = static_cast<uint8_t*>(dkMemBlockGetCpuAddr(r.mem));
     r.gpu = dkMemBlockGetGpuAddr(r.mem);
@@ -1385,7 +1384,6 @@ bool DkBackend::InitRing(Ring& r, uint32_t size) {
 }
 
 void DkBackend::FlushRing(Ring& r) {
-    if (r.used > r.dirty_from) dkMemBlockFlushCpuCache(r.mem, r.dirty_from, r.used - r.dirty_from);
     r.dirty_from = r.used;
 }
 
@@ -2611,9 +2609,9 @@ void DkBackend::UploadTexture(Tex& tx, const TextureDesc& d, const FormatInfo& f
             if (d.depth > 1) px.clear();
             DecodeLevel(d, l, f, p, colours, px, pitch);
             uint32_t mw = std::max(tx.w >> l, 1u), mh = std::max(tx.h >> l, 1u), md = std::max(tx.depth >> l, 1u);
-            if (!bc && !tx.decode && md == 1 && ((mw == 32 && mh == 32) || (mw == 64 && mh == 64)) &&
-                px.size() == size_t(mw) * mh * 4) {
-                game::buttons::MaybeSwapIcon(px.data(), mw, mh);
+            if (!tx.decode && md == 1 && ((mw == 32 && mh == 32) || (mw == 64 && mh == 64)) &&
+                (px.size() == 1024 || px.size() == size_t(mw) * mh * 4)) {
+                game::buttons::MaybeSwapIcon(px.data(), mw, mh, px.size());
             }
             const std::vector<uint8_t>* src = &px;
             if (tx.decode) {

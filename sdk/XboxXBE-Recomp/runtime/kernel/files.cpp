@@ -80,6 +80,9 @@ struct File : Object {
     const Disc::Entry* entry = nullptr;  // on the disc image instead of a host path
     bool dir = false;
     uint64_t pos = 0;
+    uint64_t fp_pos = 0;
+    bool fp_pos_valid = false;
+    bool read_only = false;
     // FILE_SYNCHRONOUS_IO_ALERT/NONALERT: only such a handle keeps a current byte offset that transfers move,
     // an overlapped one reads at the offset it passes and XAPI then moves the pointer itself with SetFilePointer
     bool sync_io = true;
@@ -459,16 +462,24 @@ KERNEL_EXPORT(190, NtCreateFile, 9) {
     if (std::string(mode) == "r+b" && !(access & 0x520D0116u)) mode = "rb";
 #endif
     FILE* fp = std::fopen(host.c_str(), mode);
-    if (!fp && std::string(mode) == "r+b") fp = std::fopen(host.c_str(), "rb");  // read only media
+    bool is_ro = (std::string(mode) == "rb");
+    if (!fp && std::string(mode) == "r+b") {
+        fp = std::fopen(host.c_str(), "rb");  // read only media
+        is_ro = true;
+    }
     if (!fp) {
         LOGW("NtCreateFile: cannot open %s", host.c_str());
         IoStatus(iosb, kAccessDenied, 0);
         return kAccessDenied;
     }
+#ifdef __SWITCH__
+    if (is_ro) std::setvbuf(fp, nullptr, _IOFBF, 256 * 1024);
+#endif
     auto f = std::make_shared<File>();
     f->host = host;
     f->xbox = Normalize(name);
     f->fp = fp;
+    f->read_only = is_ro;
     f->delete_on_close = options & 0x1000;  // FILE_DELETE_ON_CLOSE
     f->sync_io = options & 0x30;
     W32(handle_out, NewHandle(f));
@@ -502,8 +513,14 @@ KERNEL_EXPORT(202, NtOpenFile, 6) {
 #else
         f->fp = std::fopen(host.c_str(), "r+b");
 #endif
-        if (!f->fp) f->fp = std::fopen(host.c_str(), "rb");
+        if (!f->fp) {
+            f->fp = std::fopen(host.c_str(), "rb");
+            f->read_only = true;
+        }
         if (!f->fp) return kAccessDenied;
+#ifdef __SWITCH__
+        if (f->read_only) std::setvbuf(f->fp, nullptr, _IOFBF, 256 * 1024);
+#endif
     }
     f->sync_io = options & 0x30;
     W32(handle_out, NewHandle(f));
@@ -550,7 +567,11 @@ static uint32_t Transfer(const Args& a, bool write, uint32_t pages) {
         }
     } slow{*f, len, write};
     uint64_t pos = Offset(*f, off);
-    if (f->fp) Seek(f->fp, pos);
+    if (f->fp) {
+        if (!f->read_only || write || !f->fp_pos_valid || f->fp_pos != pos) {
+            Seek(f->fp, pos);
+        }
+    }
     uint32_t n = 0;
     while (n < len) {
         uint32_t at = pages ? R32(pages + n / 0x1000 * 8) + n % 0x1000 : buf + n;
@@ -558,8 +579,8 @@ static uint32_t Transfer(const Args& a, bool write, uint32_t pages) {
 #ifdef __SWITCH__
         // guest memory is code memory here, which the file system's IPC refuses as a buffer: through the heap
         static thread_local std::vector<uint8_t> bounce;
-        chunk = std::min<uint32_t>(chunk, 1u << 20);
-        bounce.resize(chunk);
+        chunk = std::min<uint32_t>(chunk, 4u << 20);
+        if (bounce.size() < chunk) bounce.resize(chunk);
         if (write) std::memcpy(bounce.data(), HostPtr(at), chunk);
         size_t done = f->entry ? MountedDisc()->Read(*f->entry, pos + n, bounce.data(), chunk)
                       : write  ? std::fwrite(bounce.data(), 1, chunk, f->fp)
@@ -572,6 +593,12 @@ static uint32_t Transfer(const Args& a, bool write, uint32_t pages) {
 #endif
         n += uint32_t(done);
         if (done < chunk) break;
+    }
+    if (f->fp && f->read_only && !write) {
+        f->fp_pos = pos + n;
+        f->fp_pos_valid = true;
+    } else {
+        f->fp_pos_valid = false;
     }
     if (f->sync_io || !off || int64_t(R64(off)) < 0) f->pos = pos + n;
     if (write && n < len) return Finish(*f, 0xC000007F, n, event, apc, apc_ctx, iosb);  // disk full

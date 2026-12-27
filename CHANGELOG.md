@@ -1,5 +1,13 @@
 # Changelog — 25 to Life NX
 
+## v1.0.2 — 2026-12-27
+
+### Correção Gráfica de Vértices (`deko3d`), Swap Visual de Botões e Carregamento Mais Rápido
+- **Pipeline de vértices `float4` + `base_vertex = 0` (`XBE_RAW_VERTICES=0` em `host-switch/CMakeLists.txt`)**: alinhado ao pipeline comprovado do `dfjamny-nx`, convertendo todos os atributos de vértice em `4x32 Float` com `base_vertex = 0` na CPU, eliminando `vertexOffset` negativo em `dkCmdBufDrawIndexed`, leituras de atributos inteiros/compactados (`Sint`/`Snorm`/`Uint`) e incompatibilidades de `uam` no hardware Tegra X1. `kDkshCacheVersion` incrementado para `5` para invalidar automaticamente shaders antigos no SD.
+- **Ring buffers `CpuUncached | GpuCached` (`host-switch/dk_backend.cpp`)**: alinhado ao `dfjamny-nx` para `stream_` e `ubo_`, eliminando qualquer risco de coerência parcial de cache D-cache ARM64 em uploads dinâmicos de vértices, índices e matrizes de bones.
+- **Swap visual de botões (`port/src/game/button_icons.cpp` + `host-switch/dk_backend.cpp`)**: carrega os ícones `32x32` BC2/DXT3 (`SCREENS\BUTTON1..4.DXD` — A, B, X, Y) diretamente do `main.hog` do usuário na inicialização e troca os ícones visualmente em tempo real na tela ao ativar **Swap A/B** ou **Swap X/Y** no menu do port.
+- **Otimização de carregamento no SD (`sdk/XboxXBE-Recomp/runtime/kernel/files.cpp`)**: buffer stdio de `256 KB` (`setvbuf`) em handles somente leitura (`.hog`/`.xmv`), eliminação de `fseeko()` redundante em leituras sequenciais (evitando descarte constante do buffer do newlib) e bounce buffer de até `4 MB` para reduzir syscalls IPC de leitura no Horizon OS.
+
 ## v1.0.1 — 2026-12-27
 
 ### Correção de Quebra de Vértices no Hardware Real (Switch OLED)
