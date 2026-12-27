@@ -73,7 +73,7 @@ constexpr uint32_t kMaxSamplers = 1024;       // sampler descriptors
 constexpr uint32_t kHeapChunk = 64u << 20;    // the image heap grows by this
 constexpr uint32_t kSwapImages = 3;
 constexpr uint32_t kVsConstants = 192 * 16;   // b0: the vertex shader's c registers
-constexpr uint32_t kDkshCacheVersion = 5;     // cache/<hash>_dk<version>.bin: bumped for v1.0.2 float4 vertex inputs
+constexpr uint32_t kDkshCacheVersion = 6;     // cache/<hash>_dk<version>.bin: bumped for v1.0.3 SSBO vertex constants (fixes Maxwell LDC warp divergence)
 
 // the present's and the copies' full screen pass, as vulkan.cpp has it
 const char* kBlitHlsl = R"(
@@ -2265,6 +2265,10 @@ void DkBackend::BindUniforms(uint32_t index, uint32_t offset, uint32_t size) {
         return;
     }
     DkGpuAddr a = ubo_.gpu + offset;
+    if (index == 0) {
+        // v1.0.3: VC (b0) is a readonly SSBO in vertex shaders so Maxwell emits per-thread LDG instead of warp-uniform LDC
+        dkCmdBufBindStorageBuffer(cmd_, DkStage_Vertex, 0, a, size);
+    }
     dkCmdBufBindUniformBuffer(cmd_, DkStage_Vertex, index, a, size);
     dkCmdBufBindUniformBuffer(cmd_, DkStage_Fragment, index, a, size);
     ubo_bound_[index] = offset;

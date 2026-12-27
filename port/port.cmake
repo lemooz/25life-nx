@@ -3,5 +3,5 @@
 set(PORT_NAME 25ToLifeNX)
 set(PORT_TITLE "25 to Life")
 set(PORT_AUTHOR "25ToLifeNX")
-set(PORT_VERSION "1.0.2")
+set(PORT_VERSION "1.0.3")
 set(PORT_GYRO_MODE 0)

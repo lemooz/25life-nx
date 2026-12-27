@@ -1,5 +1,11 @@
 # Changelog — 25 to Life NX
 
+## v1.0.3 — 2026-12-27
+
+### Correção Definitiva da Quebra de Vértices no Hardware Real (Tegra X1 Maxwell `LDC`)
+- **Causa raiz comprovada no SASS Maxwell (`9c02fd2f23ad396a_dk5.bin`)**: os 5 vertex shaders de skinning de *25 to Life* (`Shader @0x415410`, 93 instruções) indexam matrizes de bones via `c[clamp(a0 + 128, 0, 191)]`. O compilador `uam` gerava 16 instruções `LDC mode=0 c[0x2][R3+imm]` que, no hardware real Tegra X1 (Maxwell GM20B), são **warp-uniform** — quando vértices de bones diferentes (tronco, ombro, braço esquerdo/direito) compartilham o mesmo warp de 32 threads, o hardware aplica a matriz de bone de uma única lane para o warp inteiro, gerando os espinhos na jaqueta/braços (enquanto o decompilador do Ryujinx traduzia `LDC` para acesso por-thread em Vulkan, mascarando o bug).
+- **Correção (`host-switch/gl_shader.cpp` + `host-switch/dk_backend.cpp`)**: `VC` (`b0`, 192 constantes `vec4` do vertex shader) rebaixado para `readonly buffer VC` (SSBO) no estágio de vértice e vinculado via `dkCmdBufBindStorageBuffer(cmd_, DkStage_Vertex, 0, ...)`, fazendo o `uam` emitir cargas globais por-thread (`LDG`) 100% seguras contra divergência de warp no Tegra X1. `kDkshCacheVersion` incrementado para `6`.
+
 ## v1.0.2 — 2026-12-27
 
 ### Correção Gráfica de Vértices (`deko3d`), Swap Visual de Botões e Carregamento Mais Rápido

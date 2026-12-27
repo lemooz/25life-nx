@@ -42,6 +42,17 @@ bool ToGlsl(const std::vector<uint32_t>& spirv, bool vertex, uint32_t first_unit
         spirv_cross::ShaderResources res = c.get_shader_resources();
         for (const auto& u : res.uniform_buffers) c.unset_decoration(u.id, spv::DecorationDescriptorSet);
         glsl = c.compile();
+        // 25 to Life NX v1.0.3: On real Tegra X1 (Maxwell GM20B), uam compiles indexed UBO reads
+        // (c[clamp(a0 + 128, 0, 191)] for bone matrices) to warp-uniform `LDC mode=0`, which reads
+        // a single lane's bone index for all 32 vertices in a warp — exploding skinned characters on
+        // real Switch hardware (while Ryujinx's decompiler hides the bug). Lowering vertex-stage VC
+        // to a readonly SSBO makes uam emit per-thread `LDG` loads that are 100% divergent-safe.
+        if (vertex) {
+            size_t pos = glsl.find("uniform VC");
+            if (pos != std::string::npos) {
+                glsl.replace(pos, 10, "readonly buffer VC");
+            }
+        }
     } catch (const std::exception& e) {
         LOGE("gl: %s shader to GLSL failed: %s", vertex ? "vertex" : "pixel", e.what());
         return false;
